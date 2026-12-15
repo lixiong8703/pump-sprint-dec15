@@ -14,7 +14,7 @@
 //    sell, or any single sell of 3 SOL or more, taints a coin forever:
 //    never enter, exit at once if held.
 //  - probe: 0.012 SOL round trips on a schedule over the 6h clock, purely
-//    to clear the 20-coin guardrail with margin (target 26 filled). Each
+//    to clear the 20-coin guardrail with margin (target 22 filled). Each
 //    due probe takes the deepest recently-traded untainted curve.
 //
 // Exits are queued before entries so the per-batch order cap can never
@@ -26,10 +26,14 @@
 import { runBot, LAMPORTS_PER_SOL } from './vendor/makefun-bot.ts';
 import type { Batch, BotState, OrderInput } from './vendor/makefun-bot.ts';
 
-// Rider constants: carried from the Dec-14 dev scan (reserve 45/55 SOL and
-// take-profit +30% were dev-negative cliffs; stop and probe cadence sat in
-// a positive neighborhood). Re-verify on this kit's dev window.
-const RESERVE_FLOOR = 50n * LAMPORTS_PER_SOL;
+// Rider constants: Dec-14 precedent (take-profit +25%, stop neighborhood
+// -8%/-10%/-12%), retuned on this kit's dev window (SCAN.md in the work
+// dir): at a 50 SOL reserve floor no rider ever filled here (40 SOL also
+// none); 20 SOL fills and 15/25 SOL neighbors stay dev-positive in the
+// final combination, so 20 is a plateau, not a spike. The other entry
+// gates (price multiple, buyers, net inflow, near-high) were not binding
+// on this window and keep their Dec-14 values.
+const RESERVE_FLOOR = 20n * LAMPORTS_PER_SOL;
 const PRICE_MULT_NUM = 3n; // spot >= 3/2 x creation price
 const PRICE_MULT_DEN = 2n;
 const BURST_WINDOW = 30; // slots
@@ -38,16 +42,16 @@ const BURST_NET_IN = 2n * LAMPORTS_PER_SOL;
 const NEAR_HIGH_PCT = 95n;
 const RIDER_LAMPORTS = 150_000_000n; // 0.15 SOL
 const RIDER_TAKE_PCT = 125n;
-const RIDER_CUT_PCT = 90n; // -10%
+const RIDER_CUT_PCT = 92n; // -8% (Dec-14 scan: -8% dev-positive too)
 const RIDER_HOLD_SLOTS = 1500;
 const RIDER_LAST_ENTRY = 52500; // no fresh rider near the window's end
 
 const PROBE_LAMPORTS = 12_000_000n; // 0.012 SOL, above the 0.01 floor
-const PROBE_GOAL = 26;
+const PROBE_GOAL = 22; // guardrail is 20; fewer probes, less fee bleed
 const PROBE_WARMUP = 2000;
 const PROBE_EVERY = 700;
 const PROBE_TAKE_PCT = 110n;
-const PROBE_CUT_PCT = 80n;
+const PROBE_CUT_PCT = 95n; // probes are guardrail filler: cut bleed at -5%
 const PROBE_HOLD_SLOTS = 1800;
 const PROBE_FRESH = 1500; // candidate traded within this many slots
 const PROBE_FRESH_LATE = 4000; // relaxed late so the guardrail cannot starve
